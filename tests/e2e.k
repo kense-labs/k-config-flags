@@ -1,3 +1,4 @@
+import os;
 import std;
 import config_flags from "..";
 fn main() {
@@ -8,5 +9,35 @@ fn main() {
     let bad = ["--db.name=x", "--db.name=y"]; assert(config_flags::flags_diagnostic(config_flags::parse_flags(bad[..], 3, rows, e, n)) == "duplicate key" && e.line == 2 && e.key[..] == "db.name" && rows[0].value[..] == "override" && n == 6);
     var b: config_flags::Entry[>..] = []; assert(config_flags::parse_flags(args[..], 2, b, e, n) == 0 && b[0].value[..] == rows[0].value[..]);
     assert(config_flags::parse_flags(args[0..0], 3, rows, e, n) == 0 && n == 0 && rows.len == 4);
+    let dir = str("config-", random_seed()); assert(make_dir(dir));
+    let base = str(dir, "/config.yaml"); let drop = str(base, ".d"); assert(make_dir(drop));
+    let first = str(drop, "/01.yml"); let last = str(drop, "/90.YAML"); let skip = str(drop, "/80.yaml.tmp");
+    assert(write_file(base, "node-label: [a, b]\nnode-name: old\ndebug: false\n"));
+    assert(write_file(last, "node-label+: d\nnode-name: ' new '\n"));
+    assert(write_file(first, "node-label+: c\n") && write_file(skip, "bad: ["));
+    var expanded: config_flags::Argument[>..] = [];
+    let command = ["k3s", "server", "--node-name=cli"];
+    assert(config_flags::expand_config(command, base, "", expanded) == 0);
+    assert(expanded.len == 9 && expanded[2].text[..] == "--node-label=a" && expanded[4].text[..] == "--node-label=c" && expanded[4].file == 2 && expanded[5].text[..] == "--node-label=d");
+    assert(expanded[6].text[..] == "--node-name=new" && expanded[6].line == 2 && expanded[7].text[..] == "--debug=false" && expanded[8].file == 0);
+    var found = str(""); assert(config_flags::find_string([], base, "", "node-label", true, found) == 0 && found == "a,c,d");
+    assert(write_file_atomic(first, "bad: [") && config_flags::expand_config(command, base, "", expanded) == 3 && expanded.len == 9);
+    assert(config_flags::find_string([], base, "", "node-label", false, found) == 3 && found == "a,c,d");
+    assert(config_flags::find_string(["-h"], base, "", "node-label", true, found) == 0 && found == "-h");
+    assert(config_flags::expand_config(["k3s", "kubectl", "get"], base, "", expanded) == 0 && expanded.len == 3);
+    assert(delete_file(first) && delete_file(last) && delete_file(skip) && delete_dir(drop) && delete_file(base));
+    assert(config_flags::yaml_args(["debug: yes\nwrite-kubeconfig-mode: 0644\nnode-label: 'off'\n"], "server", expanded) == 0);
+    assert(expanded.len == 3 && expanded[0].text[..] == "--debug=true" && expanded[1].text[..] == "--write-kubeconfig-mode=420" && expanded[2].text[..] == "--node-label=off");
+    assert(config_flags::yaml_args(["node-name: bad\nnode-name: duplicate\n"], "server", expanded) == 3 && expanded.len == 3);
+    var boot = config_flags::Startup { .. };
+    assert(write_file(base, "debug: yes\nprefer-bundled-bin: true\ndata-dir: '~/local/../k3s'\n"));
+    assert(config_flags::startup(["k3s", "server", "--debug=false", "--prefer-bundled-bin=0"], base, "", "", "/home/k", false, boot) == 0);
+    assert(boot.debug && !boot.prefer_bundled && boot.data_dir[..] == "/home/k/k3s");
+    assert(config_flags::startup(["k3s", "agent", "--data-dir", "/cli"], base, "", "/env", "", false, boot) == 0 && boot.data_dir[..] == "/env");
+    assert(config_flags::startup(["k3s", "agent", "-d", "/cli"], base, "", "", "", false, boot) == 0 && boot.data_dir[..] == "/cli");
+    assert(write_file_atomic(base, "broken: ["));
+    assert(config_flags::startup(["k3s", "server"], base, "", "", "", true, boot) == 3 && boot.data_dir[..] == "/cli");
+    assert(config_flags::startup(["/bin/k3s", "crictl", "--help"], base, "", "", "", true, boot) == 0 && boot.warning && boot.data_dir[..] == "/var/lib/rancher/k3s");
+    assert(delete_file(base) && delete_dir(dir));
     print("E2E OK");
 }
