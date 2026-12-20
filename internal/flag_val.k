@@ -443,20 +443,17 @@ recursive fn clone(p: Pool&, id: i64) -> i64 {
         }
         return r;
     }
-    if v.kind == KIND_OBJ {
-        let r = new_obj(p);
-        set_pos(p, r, v.line, v.col);
-        var cur = v.first;
-        while cur >= 0 {
-            let ksp = p.entries[cur].key;
-            let nxt = p.entries[cur].next;
-            let cv = clone(p, p.entries[cur].val);
-            obj_set_span(p, r, ksp, cv);
-            cur = nxt;
-        }
-        return r;
+    let r = new_obj(p);
+    set_pos(p, r, v.line, v.col);
+    var cur = v.first;
+    while cur >= 0 {
+        let ksp = p.entries[cur].key;
+        let nxt = p.entries[cur].next;
+        let cv = clone(p, p.entries[cur].val);
+        obj_set_span(p, r, ksp, cv);
+        cur = nxt;
     }
-    return new_null(p);
+    return r;
 }
 
 recursive fn deep_equal(p: const Pool&, a: i64, b: i64) -> bool {
