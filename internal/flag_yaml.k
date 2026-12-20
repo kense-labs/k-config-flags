@@ -5,21 +5,21 @@ import .flag_val;
 
 struct Anchor {
     name:   flag_val::Str = flag_val::Str { .. },
-    val_id: i64      = -1,
-    active: bool     = false,
+    val_id: i64           = -1,
+    active: bool          = false,
 }
 
 root struct Parser {
-    depth: i64 = 0,
-    pos:      i64         = 0,
-    line:     i32         = 1,
-    col:      i32         = 1,
-    err_line: i32         = 0,
-    err_col:  i32         = 0,
-    has_err:  bool        = false,
-    err_msg:  flag_val::Str    = flag_val::Str { .. },
-    anchors:  Anchor[>..] = [],
-    scratch:  u8[>..<]    = [],
+    depth:    i64           = 0,
+    pos:      i64           = 0,
+    line:     i32           = 1,
+    col:      i32           = 1,
+    err_line: i32           = 0,
+    err_col:  i32           = 0,
+    has_err:  bool          = false,
+    err_msg:  flag_val::Str = flag_val::Str { .. },
+    anchors:  Anchor[>..]   = [],
+    scratch:  u8[>..<]      = [],
 }
 
 fn set_err(p: flag_val::Pool&, st: Parser&, msg: const u8[:]) -> i64 {
@@ -328,9 +328,9 @@ fn is_plain_int(s: const u8[:]) -> i64, bool {
     for j in i..s.len {
         if s[j] < '0' || s[j] > '9' { return 0, false; }
     }
-    if s.len-i > 1 && s[i] == '0' {
-        let oct, valid = parse_int(s[i..],8);
-        if valid { return if neg { -oct } else { oct },true; }
+    if s.len - i > 1 && s[i] == '0' {
+        let oct, valid = parse_int(s[i..], 8);
+        if valid { return if neg { -oct } else { oct }, true; }
     }
     let v, ok = parse_int(s, 10);
     return v, ok;
@@ -728,7 +728,7 @@ fn apply_merge_value(p: flag_val::Pool&, st: Parser&, dst: i64, mval: i64) -> bo
 
 // Forward declarations via recursive cycle: parse_node -> parse_flow_seq/map/block_seq/block_map -> parse_node.
 recursive fn parse_flow(p: flag_val::Pool&, text: const u8[:], st: Parser&) -> i64 {
-    if st.depth >= 48 { return set_err(p,st,"nesting limit"); }
+    if st.depth >= 48 { return set_err(p, st, "nesting limit"); }
     st.depth += 1; defer st.depth -= 1;
     skip_flow_ws(text, st);
     if st.pos >= text.len { return set_err(p, st, "unexpected EOF in flow value"); }
@@ -884,7 +884,7 @@ recursive fn parse_flow(p: flag_val::Pool&, text: const u8[:], st: Parser&) -> i
 }
 
 recursive fn parse_block(p: flag_val::Pool&, text: const u8[:], st: Parser&, min_indent: i64, allow_same_seq: bool) -> i64 {
-    if st.depth >= 48 { return set_err(p,st,"nesting limit"); }
+    if st.depth >= 48 { return set_err(p, st, "nesting limit"); }
     st.depth += 1; defer st.depth -= 1;
     let indent = skip_trivia(text, st);
     if indent < 0 { return flag_val::new_null(p); }
@@ -937,7 +937,7 @@ recursive fn parse_block(p: flag_val::Pool&, text: const u8[:], st: Parser&, min
 }
 
 recursive fn parse_block_map(p: flag_val::Pool&, text: const u8[:], st: Parser&, map_indent: i64) -> i64 {
-    if st.depth >= 48 { return set_err(p,st,"nesting limit"); }
+    if st.depth >= 48 { return set_err(p, st, "nesting limit"); }
     st.depth += 1; defer st.depth -= 1;
     let obj = flag_val::new_obj(p);
     flag_val::set_pos(p, obj, st.line, st.col);
@@ -999,7 +999,7 @@ recursive fn parse_block_map(p: flag_val::Pool&, text: const u8[:], st: Parser&,
 }
 
 recursive fn parse_value_at(p: flag_val::Pool&, text: const u8[:], st: Parser&, cur_col: i64, parent_indent: i64) -> i64 {
-    if st.depth >= 48 { return set_err(p,st,"nesting limit"); }
+    if st.depth >= 48 { return set_err(p, st, "nesting limit"); }
     st.depth += 1; defer st.depth -= 1;
     let start_line = st.line;
     let start_col = st.col;
@@ -1107,7 +1107,7 @@ fn parse(p: flag_val::Pool&, raw_text: const u8[:]) -> i64, u8[>..] {
     if st.has_err || root_id < 0 {
         return -1, str("yaml line ", st.err_line, " col ", st.err_col, ": ", flag_val::sget(p, st.err_msg));
     }
-    if skip_trivia(text,st) >= 0 || st.pos != text.len { return -1,str("trailing YAML"); }
+    if skip_trivia(text, st) >= 0 || st.pos != text.len { return -1, str("trailing YAML"); }
     return root_id, str("");
 }
 
