@@ -25,7 +25,7 @@ fn check_rows(rows: const Entry[:], err: Problem&) -> i64 {
         if lookup(rows[0..i], r.key[..]) >= 0 { return problem(err, r.key[..], r.line, r.layer, 2); }
     } return 0;
 }
-fn flags_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid field"; } if rc == 2 { return "duplicate key"; } return "invalid layer"; }
+inline fn flags_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid field"; } if rc == 2 { return "duplicate key"; } return "invalid layer"; }
 // Parse --key=value, --key value and valueless boolean switches, stopping at --.
 fn parse_flags(args: const u8[:][:], layer: i64, rows: Entry[>..]&, err: Problem&, consumed: i64&) -> i64 {
     let rc = check_rows(rows, err); if rc != 0 { return rc; }

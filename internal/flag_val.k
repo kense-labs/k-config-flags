@@ -53,25 +53,23 @@ root struct Pool {
 
 // ---- ASCII helpers ----
 
-fn ascii_lower(c: u8) -> u8 {
+inline fn ascii_lower(c: u8) -> u8 {
     if c >= 'A' && c <= 'Z' { return c + 32; }
     return c;
 }
 
-fn ascii_upper(c: u8) -> u8 {
+inline fn ascii_upper(c: u8) -> u8 {
     if c >= 'a' && c <= 'z' { return c - 32; }
     return c;
 }
 
-fn eq_fold(a: const u8[:], b: const u8[:]) -> bool {
-    if a.len != b.len { return false; }
-    for i in a.len {
-        if ascii_lower(a[i]) != ascii_lower(b[i]) { return false; }
-    }
+inline fn eq_fold(a: const u8[:], b: const u8[:]) -> bool {
+    let n = a.len; if n != b.len { return false; }
+    for i in n { if ascii_lower(a[i]) != ascii_lower(b[i]) { return false; } }
     return true;
 }
 
-fn cmp_fold(a: const u8[:], b: const u8[:]) -> i64 {
+inline fn cmp_fold(a: const u8[:], b: const u8[:]) -> i64 {
     let n = if a.len < b.len { a.len } else { b.len };
     for i in n {
         let ca = ascii_lower(a[i]);
@@ -84,20 +82,20 @@ fn cmp_fold(a: const u8[:], b: const u8[:]) -> i64 {
     return 0;
 }
 
-fn lower_into(s: const u8[:], out: u8[>..]&) {
+inline fn lower_into(s: const u8[:], out: u8[>..]&) {
     for c in s { out.push(ascii_lower(c)); }
 }
 
-fn upper_into(s: const u8[:], out: u8[>..]&) {
+inline fn upper_into(s: const u8[:], out: u8[>..]&) {
     for c in s { out.push(ascii_upper(c)); }
 }
 
-fn starts_with_fold(s: const u8[:], p: const u8[:]) -> bool {
+inline fn starts_with_fold(s: const u8[:], p: const u8[:]) -> bool {
     if p.len > s.len { return false; }
     return eq_fold(s[..p.len], p);
 }
 
-fn ends_with_fold(s: const u8[:], p: const u8[:]) -> bool {
+inline fn ends_with_fold(s: const u8[:], p: const u8[:]) -> bool {
     if p.len > s.len { return false; }
     return eq_fold(s[s.len - p.len..], p);
 }
@@ -139,37 +137,34 @@ fn replace_all(s: const u8[:], old: const u8[:], rep: const u8[:], out: u8[>..]&
 
 // ---- Pool string & value operations ----
 
-fn intern(p: Pool&, s: const u8[:]) -> Str {
+inline fn intern(p: Pool&, s: const u8[:]) -> Str {
     if s.len == 0 { return Str { off: 0, len: 0 }; }
     let start = p.buf.len;
     p.buf.append(s);
     return Str { off: start, len: s.len };
 }
 
-fn sget(p: const Pool&, s: Str) -> const u8[:] {
-    if s.len <= 0 { return ""; }
-    return p.buf[s.off..s.off + s.len];
-}
+inline fn sget(p: const Pool&, s: Str) -> const u8[:] { if s.len <= 0 || s.off < 0 || s.off + s.len > p.buf.len { return ""; } return p.buf[s.off..s.off + s.len]; }
 
-fn new_null(p: Pool&) -> i64 {
+inline fn new_null(p: Pool&) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_NULL, .. });
     return id;
 }
 
-fn new_bool(p: Pool&, b: bool) -> i64 {
+inline fn new_bool(p: Pool&, b: bool) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_BOOL, bval: b, .. });
     return id;
 }
 
-fn new_int(p: Pool&, v: i64) -> i64 {
+inline fn new_int(p: Pool&, v: i64) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_INT, ival: v, fval: v, .. });
     return id;
 }
 
-fn new_float(p: Pool&, v: f64) -> i64 {
+inline fn new_float(p: Pool&, v: f64) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_FLOAT, fval: v, .. });
     return id;
@@ -181,7 +176,7 @@ fn new_str_span(p: Pool&, s: Str, style: i32 = 0) -> i64 {
     return id;
 }
 
-fn new_str(p: Pool&, s: const u8[:]) -> i64 {
+inline fn new_str(p: Pool&, s: const u8[:]) -> i64 {
     let sp = intern(p, s);
     return new_str_span(p, sp, STYLE_PLAIN);
 }
@@ -191,13 +186,13 @@ fn new_str_styled(p: Pool&, s: const u8[:], style: i32) -> i64 {
     return new_str_span(p, sp, style);
 }
 
-fn new_arr(p: Pool&) -> i64 {
+inline fn new_arr(p: Pool&) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_ARR, .. });
     return id;
 }
 
-fn new_obj(p: Pool&) -> i64 {
+inline fn new_obj(p: Pool&) -> i64 {
     let id = p.vals.len;
     p.vals.push(Val { kind: KIND_OBJ, .. });
     return id;
@@ -218,13 +213,13 @@ fn arr_push(p: Pool&, arr_id: i64, elem_id: i64) {
         p.vals[arr_id].last = eid;
     } else {
         let prev = p.vals[arr_id].last;
-        p.entries[prev].next = eid;
+        if prev >= 0 && prev < p.entries.len { p.entries[prev].next = eid; }
         p.vals[arr_id].last = eid;
     }
     p.vals[arr_id].count += 1;
 }
 
-fn arr_len(p: const Pool&, arr_id: i64) -> i64 {
+inline fn arr_len(p: const Pool&, arr_id: i64) -> i64 {
     if arr_id < 0 || arr_id >= p.vals.len || p.vals[arr_id].kind != KIND_ARR { return 0; }
     return p.vals[arr_id].count;
 }
@@ -234,7 +229,7 @@ fn arr_get(p: const Pool&, arr_id: i64, idx: i64) -> i64 {
     if idx < 0 || idx >= p.vals[arr_id].count { return -1; }
     var cur = p.vals[arr_id].first;
     var i = 0;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         if i == idx { return p.entries[cur].val; }
         cur = p.entries[cur].next;
         i += 1;
@@ -244,9 +239,9 @@ fn arr_get(p: const Pool&, arr_id: i64, idx: i64) -> i64 {
 
 fn obj_set_span(p: Pool&, obj_id: i64, ksp: Str, val_id: i64) {
     var cur = p.vals[obj_id].first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ek = p.entries[cur].key;
-        if ek.len == ksp.len && p.buf[ek.off..ek.off + ek.len] == p.buf[ksp.off..ksp.off + ksp.len] {
+        if ek.len == ksp.len && sget(p, ek) == sget(p, ksp) {
             p.entries[cur].val = val_id;
             return;
         }
@@ -259,7 +254,7 @@ fn obj_set_span(p: Pool&, obj_id: i64, ksp: Str, val_id: i64) {
         p.vals[obj_id].last = eid;
     } else {
         let prev = p.vals[obj_id].last;
-        p.entries[prev].next = eid;
+        if prev >= 0 && prev < p.entries.len { p.entries[prev].next = eid; }
         p.vals[obj_id].last = eid;
     }
     p.vals[obj_id].count += 1;
@@ -273,7 +268,7 @@ fn obj_set(p: Pool&, obj_id: i64, key: const u8[:], val_id: i64) {
 fn obj_set_ci(p: Pool&, obj_id: i64, key: const u8[:], val_id: i64) {
     let ksp = intern(p, key);
     var cur = p.vals[obj_id].first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ek = p.entries[cur].key;
         if eq_fold(p.buf[ek.off..ek.off + ek.len], p.buf[ksp.off..ksp.off + ksp.len]) {
             p.entries[cur].val = val_id;
@@ -288,7 +283,7 @@ fn obj_set_ci(p: Pool&, obj_id: i64, key: const u8[:], val_id: i64) {
         p.vals[obj_id].last = eid;
     } else {
         let prev = p.vals[obj_id].last;
-        p.entries[prev].next = eid;
+        if prev >= 0 && prev < p.entries.len { p.entries[prev].next = eid; }
         p.vals[obj_id].last = eid;
     }
     p.vals[obj_id].count += 1;
@@ -312,7 +307,7 @@ fn obj_set_int(p: Pool&, obj_id: i64, key: const u8[:], n: i64) {
 fn obj_get(p: const Pool&, obj_id: i64, key: const u8[:]) -> i64 {
     if obj_id < 0 || obj_id >= p.vals.len || p.vals[obj_id].kind != KIND_OBJ { return -1; }
     var cur = p.vals[obj_id].first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ek = p.entries[cur].key;
         if sget(p, ek) == key { return p.entries[cur].val; }
         cur = p.entries[cur].next;
@@ -323,7 +318,7 @@ fn obj_get(p: const Pool&, obj_id: i64, key: const u8[:]) -> i64 {
 fn obj_get_ci(p: const Pool&, obj_id: i64, key: const u8[:]) -> i64 {
     if obj_id < 0 || obj_id >= p.vals.len || p.vals[obj_id].kind != KIND_OBJ { return -1; }
     var cur = p.vals[obj_id].first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ek = p.entries[cur].key;
         if eq_fold(sget(p, ek), key) { return p.entries[cur].val; }
         cur = p.entries[cur].next;
@@ -339,7 +334,7 @@ fn obj_del(p: Pool&, obj_id: i64, key: const u8[:]) -> bool {
     if obj_id < 0 || obj_id >= p.vals.len || p.vals[obj_id].kind != KIND_OBJ { return false; }
     var prev: i64 = -1;
     var cur = p.vals[obj_id].first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ek = p.entries[cur].key;
         if p.buf[ek.off..ek.off + ek.len] == key {
             let nxt = p.entries[cur].next;
@@ -355,7 +350,7 @@ fn obj_del(p: Pool&, obj_id: i64, key: const u8[:]) -> bool {
     return false;
 }
 
-fn as_str(p: const Pool&, id: i64) -> const u8[:] {
+inline fn as_str(p: const Pool&, id: i64) -> const u8[:] {
     if id < 0 || id >= p.vals.len { return ""; }
     if p.vals[id].kind == KIND_STR { return sget(p, p.vals[id].sval); }
     return "";
@@ -435,7 +430,7 @@ recursive fn clone(p: Pool&, id: i64) -> i64 {
         let r = new_arr(p);
         set_pos(p, r, v.line, v.col);
         var cur = v.first;
-        while cur >= 0 {
+        while cur >= 0 && cur < p.entries.len {
             let nxt = p.entries[cur].next;
             let cv = clone(p, p.entries[cur].val);
             arr_push(p, r, cv);
@@ -446,7 +441,7 @@ recursive fn clone(p: Pool&, id: i64) -> i64 {
     let r = new_obj(p);
     set_pos(p, r, v.line, v.col);
     var cur = v.first;
-    while cur >= 0 {
+    while cur >= 0 && cur < p.entries.len {
         let ksp = p.entries[cur].key;
         let nxt = p.entries[cur].next;
         let cv = clone(p, p.entries[cur].val);
@@ -529,7 +524,7 @@ recursive fn to_json_rec(p: const Pool&, id: i64, out: u8[>..]&, indent: i64, de
         out.push('[');
         var cur = v.first;
         var first_elem = true;
-        while cur >= 0 {
+        while cur >= 0 && cur < p.entries.len {
             if !first_elem { out.push(','); }
             first_elem = false;
             if indent > 0 {
@@ -552,7 +547,7 @@ recursive fn to_json_rec(p: const Pool&, id: i64, out: u8[>..]&, indent: i64, de
         if !sorted_keys {
             var cur = v.first;
             var first_elem = true;
-            while cur >= 0 {
+            while cur >= 0 && cur < p.entries.len {
                 if !first_elem { out.push(','); }
                 first_elem = false;
                 if indent > 0 {
@@ -572,7 +567,7 @@ recursive fn to_json_rec(p: const Pool&, id: i64, out: u8[>..]&, indent: i64, de
             while emitted < v.count {
                 var best_eid: i64 = -1;
                 var cur = v.first;
-                while cur >= 0 {
+                while cur >= 0 && cur < p.entries.len {
                     let ks = sget(p, p.entries[cur].key);
                     var after_last = true;
                     if last_eid >= 0 {

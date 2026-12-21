@@ -22,7 +22,7 @@ root struct Parser {
     scratch:  u8[>..<]      = [],
 }
 
-fn set_err(p: flag_val::Pool&, st: Parser&, msg: const u8[:]) -> i64 {
+inline fn set_err(p: flag_val::Pool&, st: Parser&, msg: const u8[:]) -> i64 {
     if !st.has_err {
         st.has_err = true;
         st.err_line = st.line;
@@ -32,48 +32,41 @@ fn set_err(p: flag_val::Pool&, st: Parser&, msg: const u8[:]) -> i64 {
     return -1;
 }
 
-fn adv(text: const u8[:], st: Parser&) -> u8 {
-    let c = text[st.pos];
-    st.pos += 1;
-    if c == '\n' {
-        st.line += 1;
-        st.col = 1;
-    } else {
-        st.col += 1;
-    }
+inline fn adv(text: const u8[:], st: Parser&) -> u8 {
+    let i = st.pos; let c: u8 = if i >= 0 && i < text.len { text[i] } else { 0 };
+    st.pos = i + 1;
+    if c == '\n' { st.line += 1; st.col = 1; } else { st.col += 1; }
     return c;
 }
 
-fn skip_to_eol(text: const u8[:], st: Parser&) {
-    while st.pos < text.len && text[st.pos] != '\n' {
-        let _ = adv(text, st);
-    }
+inline fn skip_to_eol(text: const u8[:], st: Parser&) {
+    var i = st.pos; let start = i; let n = text.len;
+    while i >= 0 && i < n && text[i] != '\n' { i += 1; }
+    st.pos = i; st.col += (i - start) as i32;
 }
 
-fn skip_spaces_inline(text: const u8[:], st: Parser&) {
-    while st.pos < text.len && (text[st.pos] == ' ' || text[st.pos] == '\t') {
-        let _ = adv(text, st);
-    }
+inline fn skip_spaces_inline(text: const u8[:], st: Parser&) {
+    var i = st.pos; let start = i; let n = text.len;
+    while i >= 0 && i < n && (text[i] == ' ' || text[i] == '\t') { i += 1; }
+    st.pos = i; st.col += (i - start) as i32;
 }
 
-fn is_eol_or_eof(text: const u8[:], pos: i64) -> bool {
-    return pos >= text.len || text[pos] == '\n' || text[pos] == '\r';
+inline fn is_eol_or_eof(text: const u8[:], pos: i64) -> bool {
+    return pos < 0 || pos >= text.len || text[pos] == '\n' || text[pos] == '\r';
 }
 
-fn is_ws(c: u8) -> bool {
+inline fn is_ws(c: u8) -> bool {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
 }
 
-fn is_flow_indicator(c: u8) -> bool {
+inline fn is_flow_indicator(c: u8) -> bool {
     return c == ',' || c == '[' || c == ']' || c == '{' || c == '}';
 }
 
 // Skip blank lines, comments, and leading spaces; returns indentation of next content line (0-based spaces) or -1 at EOF / doc end.
 fn skip_trivia(text: const u8[:], st: Parser&) -> i64 {
     loop {
-        while st.pos < text.len && (text[st.pos] == ' ' || text[st.pos] == '\t') {
-            let _ = adv(text, st);
-        }
+        skip_spaces_inline(text, st);
         if st.pos >= text.len { return -1; }
         let c = text[st.pos];
         if c == '\r' {
