@@ -8,6 +8,9 @@ fn main() {
     let args = ["--db.name=override", "--debug", "--count", "-2", "--empty=", "--", "--ignored"];
     assert(config_flags::parse_flags(args[..], 2, rows, e, n) == 0 && n == 6 && rows.len == 4 && rows[0].value[..] == "override" && rows[0].layer == 2);
     assert(rows[1].value[..] == "true" && rows[2].line == 3 && rows[2].value[..] == "-2" && rows[3].value.len == 0);
+    assert(config_flags::has(rows, "db.name") && !config_flags::has(rows, "missing"));
+    assert(config_flags::get(rows, "db.name") == "override" && config_flags::get_or(rows, "missing", "def") == "def");
+    assert(config_flags::get_bool(rows, "debug", false) && !config_flags::get_bool(rows, "missing", false));
     let bad = ["--db.name=x", "--db.name=y"]; assert(config_flags::flags_diagnostic(config_flags::parse_flags(bad[..], 3, rows, e, n)) == "duplicate key" && e.line == 2 && e.key[..] == "db.name" && rows[0].value[..] == "override" && n == 6);
     var b: config_flags::Entry[>..] = []; assert(config_flags::parse_flags(args[..], 2, b, e, n) == 0 && b[0].value[..] == rows[0].value[..]);
     assert(config_flags::parse_flags(args[0..0], 3, rows, e, n) == 0 && n == 0 && rows.len == 4);

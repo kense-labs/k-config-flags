@@ -2,6 +2,14 @@
 
 All notable changes to `k-config-flags` follow [SemVer 2.0.0](https://semver.org/) and the K ecosystem versioning policy.
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- Added `has`, `get`, `get_or`, and `get_bool` convenience helpers to `config_flags`.
+
+### Changed
+- Optimized `accepted` with zero-allocation word scanning and inlined hot-path helpers.
+
 ## [0.2.2] - 2026-12-21
 
 ### Performance & Verification

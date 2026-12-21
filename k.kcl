@@ -1,6 +1,6 @@
 package {
     name = "config_flags"
-    version = "0.2.2"
+    version = "0.3.0"
     license = "MIT"
     edition = "2026"
     description = "K0206 K 命令行参数桥接 (数据格式与安全 / 配置与参数)"

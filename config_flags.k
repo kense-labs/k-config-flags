@@ -8,7 +8,7 @@ struct Problem { key: u8[..127] = "", line: i64 = 0, layer: i64 = 0 }
 fn problem(err: Problem&, key: const u8[:], line: i64, layer: i64, code: i64) -> i64 {
     err.key = key[0..(if key.len > 127 { 127 } else { key.len })]; err.line = line; err.layer = layer; return code;
 }
-fn valid_key(key: const u8[:]) -> bool {
+inline fn valid_key(key: const u8[:]) -> bool {
     if key.len == 0 || key.len > 127 { return false; }
     var first = true; for c in key {
         if c == 46 { if first { return false; } first = true; continue; }
@@ -16,8 +16,23 @@ fn valid_key(key: const u8[:]) -> bool {
     }
     return !first;
 }
-fn lookup(rows: const Entry[:], key: const u8[:]) -> i64 {
+inline fn lookup(rows: const Entry[:], key: const u8[:]) -> i64 {
     for i in rows.len { if rows[i].key[..] == key { return i; } } return -1;
+}
+inline fn has(rows: const Entry[:], key: const u8[:]) -> bool { return lookup(rows, key) >= 0; }
+inline fn get(rows: const Entry[:], key: const u8[:]) -> const u8[:] {
+    let i = lookup(rows, key);
+    return if i < 0 { "" } else { rows[i].value[..] };
+}
+inline fn get_or(rows: const Entry[:], key: const u8[:], fallback: const u8[:]) -> const u8[:] {
+    let i = lookup(rows, key);
+    return if i < 0 { fallback } else { rows[i].value[..] };
+}
+inline fn get_bool(rows: const Entry[:], key: const u8[:], fallback: bool) -> bool {
+    let i = lookup(rows, key);
+    if i < 0 { return fallback; }
+    let b = bool_value(rows[i].value[..]);
+    return if b < 0 { fallback } else { b == 1 };
 }
 fn check_rows(rows: const Entry[:], err: Problem&) -> i64 {
     for i in rows.len { let r = rows[i];
@@ -73,17 +88,27 @@ fn trim_name(s: const u8[:]) -> const u8[:] {
     if start >= end { return ""; }
     return s[start..end];
 }
+inline fn contains_word(names: const u8[:], key: const u8[:]) -> bool {
+    let n = names.len;
+    let kn = key.len;
+    var pos = 0;
+    while pos < n {
+        var end = pos;
+        while end < n && names[end] != 32 { end += 1; }
+        if end - pos == kn && names[pos..end] == key { return true; }
+        pos = end + 1;
+    }
+    return false;
+}
 // K3s e9ea7119, pkg/cli/cmds ServerFlags and EtcdSnapshotFlags, including aliases.
-fn accepted(command: const u8[:], key: const u8[:]) -> bool {
+inline fn accepted(command: const u8[:], key: const u8[:]) -> bool {
     if command == "server" {
         let names = "advertise-address advertise-port agent-token agent-token-file airgap-extra-registry alsologtostderr apiserver-bind-address apiserver-lb-policy apiserver-port bind-address c cluster-cidr cluster-dns cluster-domain cluster-init cluster-reset cluster-reset-restore-path config container-runtime-endpoint d data-dir datastore-cafile datastore-certfile datastore-endpoint datastore-keyfile debug default-local-storage-path default-runtime disable disable-agent disable-apiserver disable-cloud-controller disable-controller-manager disable-default-registry-endpoint disable-etcd disable-helm-controller disable-kube-proxy disable-network-policy disable-scheduler docker egress-selector-mode embedded-registry enable-pprof etcd-arg etcd-disable-snapshots etcd-expose-metrics etcd-s3 etcd-s3-access-key etcd-s3-bucket etcd-s3-bucket-lookup-type etcd-s3-config-secret etcd-s3-endpoint etcd-s3-endpoint-ca etcd-s3-folder etcd-s3-insecure etcd-s3-proxy etcd-s3-region etcd-s3-retention etcd-s3-secret-key etcd-s3-session-token etcd-s3-skip-ssl-verify etcd-s3-timeout etcd-snapshot-compress etcd-snapshot-dir etcd-snapshot-name etcd-snapshot-reconcile-interval etcd-snapshot-restrictions etcd-snapshot-retention etcd-snapshot-schedule-cron flannel-backend flannel-cni-conf flannel-conf flannel-external-ip flannel-iface flannel-ipv6-masq helm-controller-arg helm-job-image https-listen-port i image-credential-provider-bin-dir image-credential-provider-config image-service-endpoint kine-tls kube-apiserver-arg kube-cloud-controller-arg kube-cloud-controller-manager-arg kube-controller-arg kube-controller-manager-arg kube-proxy-arg kube-scheduler-arg kubelet-arg l lb-server-port log node-external-dns node-external-ip node-internal-dns node-ip node-label node-name node-taint nonroot-devices o pause-image prefer-bundled-bin private-registry protect-kernel-defaults resolv-conf rootless s secrets-encryption secrets-encryption-provider selinux server service-cidr service-node-port-range servicelb-namespace snapshotter supervisor-metrics supervisor-port system-default-registry t tls-san tls-san-security token token-file v vmodule vpn-auth vpn-auth-file with-node-id write-kubeconfig write-kubeconfig-group write-kubeconfig-mode write-kubeconfig-name";
-        for name in split(names, 32) { if name == key { return true; } }
-        return false;
+        return contains_word(names, key);
     }
     if command == "etcd-snapshot" {
         let names = "alsologtostderr c config d data-dir debug dir etcd-s3 etcd-s3-access-key etcd-s3-bucket etcd-s3-bucket-lookup-type etcd-s3-config-secret etcd-s3-endpoint etcd-s3-endpoint-ca etcd-s3-folder etcd-s3-insecure etcd-s3-proxy etcd-s3-region etcd-s3-retention etcd-s3-secret-key etcd-s3-session-token etcd-s3-skip-ssl-verify etcd-s3-timeout etcd-server etcd-snapshot-compress etcd-snapshot-dir etcd-snapshot-restrictions etcd-snapshot-retention etcd-token l log name node-name s s3 s3-access-key s3-bucket s3-bucket-lookup-type s3-config-secret s3-endpoint s3-endpoint-ca s3-folder s3-insecure s3-proxy s3-region s3-retention s3-secret-key s3-session-token s3-skip-ssl-verify s3-timeout snapshot-compress snapshot-retention t";
-        for name in split(names, 32) { if name == key { return true; } }
-        return false;
+        return contains_word(names, key);
     }
     return true;
 }

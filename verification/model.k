@@ -13,7 +13,7 @@ fn main() {
         var ok = rows.len == 1 && rows[0].value[..] == "old" && n == 9 && err.line == (if blocked { 1 } else { 2 });
         if want {
             ok = n == 2 && rows.len == (if first == 0 || second == 0 { 2 } else { 3 });
-            for j in 2 { let index = if j == 0 { first } else { second }; let i = config_flags::lookup(rows, keys[index]); if i < 0 || rows[i].layer != layer || rows[i].line != j + 1 || rows[i].value[..] != values[index] { ok = false; } }
+            for j in 2 { let index = if j == 0 { first } else { second }; let i = config_flags::lookup(rows, keys[index]); if i < 0 || !config_flags::has(rows, keys[index]) || config_flags::get(rows, keys[index]) != values[index] || rows[i].layer != layer || rows[i].line != j + 1 { ok = false; } }
         }
         law(k, want, rc == 0, ok); k += 1;
     } } }

@@ -3,8 +3,13 @@
 建议导入名为 `config_flags`。以下为讨论用伪签名，未承诺 K ABI。
 
 ```text
-parse_flags(input, options) -> Result
-flags_diagnostic(error) -> Diagnostic
+lookup(rows, key) -> i64
+has(rows, key) -> bool
+get(rows, key) -> const u8[:]
+get_or(rows, key, fallback) -> const u8[:]
+get_bool(rows, key, fallback) -> bool
+parse_flags(args, layer, rows, err, consumed) -> i64
+flags_diagnostic(rc) -> const u8[:]
 ```
 
 | 契约 | 含义 |
